@@ -1,0 +1,17 @@
+// The hook templates from nnutter/hk-config, which amend hk's configuration.
+// Both package paths name the same hk-config version, and that version must
+// target the hk pin in mise.toml. The revision is the newest one released for
+// that hk version.
+amends
+  "package://github.com/nnutter/hk-config/releases/download/v2.12.0-0/hk-config@2.12.0-0#/Config.pkl"
+
+import
+  "package://github.com/nnutter/hk-config/releases/download/v2.12.0-0/hk-config@2.12.0-0#/Hooks.pkl"
+  as Hooks
+
+// The templates build the check, fix, pre-commit, and commit-msg hooks, and
+// they order the steps of each hook that fixes: the steps that rewrite files
+// run in the order their edits must land, and every step that only reads waits
+// for the last fixer, so the readers run together. `check` sets no order.
+// Include the Pi TypeScript integration and its JSON configuration.
+hooks = Hooks.all(List("go", "toml", "yaml", "ts-backend", "json"))

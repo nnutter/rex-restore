@@ -1,0 +1,19 @@
+{
+  "name": "rex-restore-integrations",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test integrations/pi/rex-restore/*.test.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.5.2",
+    "@types/node": "^25.0.0",
+    "typescript": "^7.0.2"
+  },
+  "pi": {
+    "extensions": [
+      "./integrations/pi/rex-restore"
+    ]
+  }
+}
