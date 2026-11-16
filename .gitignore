@@ -1,0 +1,6 @@
+coverage.out
+/rex-restore
+/dist/
+node_modules/
+.mise/*
+!.mise/locks/

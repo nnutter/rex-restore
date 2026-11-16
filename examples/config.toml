@@ -1,0 +1,20 @@
+# Default location: $XDG_CONFIG_HOME/rex-restore/config.toml,
+# or ~/.config/rex-restore/config.toml when XDG_CONFIG_HOME is unset.
+# Omitting include enables pi, hermes, nvim, helix, and custom programs.
+# hx is a built-in alias for helix.
+
+# An explicit include replaces the default selection, not extends it.
+# include = ["pi", "hermes", "nvim", "helix", "btop"]
+# include = [] # Disable everything.
+
+# Exclude always wins, even when the program appears in include.
+exclude = []
+# exclude = ["helix"] # Also disables hx.
+
+# Custom programs repeat their original argv in the original cwd.
+# They do not get native session recovery or TUI state preservation.
+[programs.btop]
+aliases = []
+
+# Names and aliases must match [A-Za-z_][A-Za-z0-9_-]*.
+# Dots, paths, and collisions with other program names are not allowed.
