@@ -33,7 +33,7 @@ jobs:
       - name: Install mise
         uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b # v5.2.7
         with:
-          version: latest
+          version: 2026.11.8
           # A cache from a pull request could reach the published artifacts.
           cache: false
       # A static binary runs on both platforms without a C toolchain per target.
