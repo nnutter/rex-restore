@@ -1,8 +1,8 @@
 // Package state stores private, durable per-pane restore records.
 //
 // Read, Write, Remove and List do not acquire locks. Callers must use WithLock
-// around read-modify-write sequences. WithRunLock is a separate lease for a
-// child's lifetime, allowing its hooks to acquire the short-lived write lock.
+// around read-modify-write sequences. RunLease is a separate lease for a child's
+// lifetime, allowing its hooks to acquire the short-lived write lock.
 package state
 
 import (
@@ -103,6 +103,16 @@ func (r Record) validateIdentity() error {
 
 type Store struct{ dir string }
 
+// AcquireRunLease takes the pane's run lease. ErrBusy means another process holds
+// it. Release every lease that does not pass to an exec'd program.
+func (s *Store) AcquireRunLease(p Pane) (*RunLease, error) {
+	file, err := s.lockFile(p, ".run.lock")
+	if err != nil {
+		return nil, err
+	}
+	return &RunLease{file: file}, nil
+}
+
 func (s *Store) List() ([]Record, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {
@@ -168,10 +178,6 @@ func (s *Store) Remove(p Pane, token string) error {
 // caller holds that lock. fn must not recursively acquire the same lock.
 func (s *Store) WithLock(p Pane, fn func() error) error { return s.withLock(p, ".lock", fn) }
 
-// WithRunLock holds a separate nonblocking lease for a running/restoring child.
-// Hooks may acquire WithLock while this lease is held.
-func (s *Store) WithRunLock(p Pane, fn func() error) error { return s.withLock(p, ".run.lock", fn) }
-
 // Write atomically replaces a record and syncs both file contents and directory
 // metadata. It always writes schema version 1. No lock is acquired here.
 func (s *Store) Write(r Record) error {
@@ -207,6 +213,25 @@ func (s *Store) Write(r Record) error {
 		return err
 	}
 	return s.syncDir()
+}
+
+// lockFile opens and locks one of the pane's lock files without blocking.
+func (s *Store) lockFile(p Pane, suffix string) (*os.File, error) {
+	if err := p.validate(); err != nil {
+		return nil, err
+	}
+	f, err := openPrivate(filepath.Join(s.dir, key(p)+suffix), unix.O_RDWR|unix.O_CREAT)
+	if err != nil {
+		return nil, err
+	}
+	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		_ = f.Close()
+		if errors.Is(err, unix.EWOULDBLOCK) || errors.Is(err, unix.EAGAIN) {
+			return nil, ErrBusy
+		}
+		return nil, err
+	}
+	return f, nil
 }
 
 func (s *Store) readFile(path string) (*Record, error) {
@@ -254,23 +279,40 @@ func (s *Store) syncDir() error {
 }
 
 func (s *Store) withLock(p Pane, suffix string, fn func() error) error {
-	if err := p.validate(); err != nil {
-		return err
-	}
-	f, err := openPrivate(filepath.Join(s.dir, key(p)+suffix), unix.O_RDWR|unix.O_CREAT)
+	f, err := s.lockFile(p, suffix)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = f.Close() }()
-	if err := unix.Flock(int(f.Fd()), unix.LOCK_EX|unix.LOCK_NB); err != nil {
-		if errors.Is(err, unix.EWOULDBLOCK) || errors.Is(err, unix.EAGAIN) {
-			return ErrBusy
-		}
-		return err
-	}
 	defer func() { _ = unix.Flock(int(f.Fd()), unix.LOCK_UN) }()
 	return fn()
 }
+
+// RunLease is a separate nonblocking lease for a running or restoring child.
+// Hooks may acquire WithLock while a lease is held.
+type RunLease struct{ file *os.File }
+
+// Release unlocks and closes the lease. It is safe to call more than once.
+func (l *RunLease) Release() error {
+	if l == nil || l.released() {
+		return nil
+	}
+	file := l.file
+	l.file = nil
+	return errors.Join(unix.Flock(int(file.Fd()), unix.LOCK_UN), file.Close())
+}
+
+// SurviveExec clears close-on-exec on the lease descriptor. The launched program
+// then holds the lease until it exits, so a nested shell cannot restore again.
+func (l *RunLease) SurviveExec() error {
+	if l == nil || l.released() {
+		return errors.New("run lease is not held")
+	}
+	_, err := unix.FcntlInt(l.file.Fd(), unix.F_SETFD, 0)
+	return err
+}
+
+func (l *RunLease) released() bool { return l.file == nil }
 
 // New creates a private state root. Existing roots must be real directories
 // owned by this user with no group/other permissions; they are never chmodded.

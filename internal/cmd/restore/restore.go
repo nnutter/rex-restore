@@ -15,8 +15,8 @@ func New(a *app.App) *cobra.Command {
 		Use:   "restore",
 		Short: "Restore the current pane's saved target",
 		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := a.Restore(cmd.Context()); err != nil {
+		RunE: func(_ *cobra.Command, _ []string) error {
+			if err := a.Restore(); err != nil {
 				return fmt.Errorf("restore target: %w", err)
 			}
 			return nil
