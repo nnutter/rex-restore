@@ -60,7 +60,7 @@ exit 0
 	malicious := "literal ' $(touch NOT_EXECUTED) ; file"
 	env = append(env, "FILE_ARGUMENT="+malicious)
 	runShell(`eval "$("$CLI" init zsh)"
-eval "$("$CLI" init zsh)"
+_rex_restore_precmd
 nvim "$FILE_ARGUMENT" *.txt
 _rex_restore_precmd
 :
@@ -74,10 +74,12 @@ _rex_restore_precmd
 	require.Equal(t, []string{"nvim", malicious, "a.txt", "b.txt"}, record.Args)
 	require.Equal(t, cwd, record.Cwd)
 	// A fresh shell gets a new token and launches exactly the saved argv once.
-	runShell(`eval "$("$CLI" init zsh)"
+	result := runShell(`eval "$("$CLI" init zsh)"
 _rex_restore_precmd
+"$CLI" list
 _rex_restore_precmd
 `)
+	require.Contains(t, result, "[]", "a completed restore must settle immediately")
 	record, err = store.Read(pane)
 	require.NoError(t, err)
 	require.Nil(t, record)

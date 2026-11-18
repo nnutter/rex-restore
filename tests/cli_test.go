@@ -245,7 +245,7 @@ func TestRestoreExecsSavedTargetInPlace(t *testing.T) {
 			require.NotNil(t, saved)
 			assert.Equal(t, "new-shell", saved.Token, "claim must belong to the restoring shell")
 			// The hook settles the claim with the restored program's status.
-			f.run(t, "new-shell", "prompt", "--status", "0")
+			f.run(t, "new-shell", "settle", "--status", "0")
 			assert.Nil(t, f.record(t), "completed restore must be cleared")
 		})
 	}
@@ -258,9 +258,9 @@ func TestSettleRetainsInterruptedRestore(t *testing.T) {
 	cmd := f.command(t, "new-shell", "prompt", "--first", "--status", "0")
 	cmd.Dir = f.root
 	assert.Equal(t, 143, exitStatus(t, cmd.Run()))
-	f.run(t, "new-shell", "prompt", "--status", "143")
+	f.run(t, "new-shell", "settle", "--status", "143")
 	assert.NotNil(t, f.record(t), "interrupted restore must remain restorable")
-	f.run(t, "new-shell", "prompt", "--status", "0")
+	f.run(t, "new-shell", "settle", "--status", "0")
 	assert.Nil(t, f.record(t))
 }
 

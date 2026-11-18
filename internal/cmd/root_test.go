@@ -31,6 +31,8 @@ func TestArgumentValidation(t *testing.T) {
 		{"restore rejects args", []string{"restore", "extra"}, "extra"},
 		{"prompt rejects args", []string{"prompt", "extra"}, "extra"},
 		{"status must be integer", []string{"prompt", "--status", "bad"}, "invalid"},
+		{"settle rejects args", []string{"settle", "extra"}, "extra"},
+		{"settle status must be integer", []string{"settle", "--status", "bad"}, "invalid"},
 		{"zsh rejects args", []string{"init", "zsh", "extra"}, "extra"},
 		{"hermes rejects args", []string{"hook", "hermes", "extra"}, "extra"},
 	}

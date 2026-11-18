@@ -104,12 +104,15 @@ func (a *App) InitZsh() (string, error) {
 	}
 	script.WriteString("export _REX_RESTORE_OWNER=$REX_BLOCK\nexport REX_RESTORE_TOKEN=\"$$-$RANDOM-$RANDOM\"\n")
 	script.WriteString(`_rex_restore_precmd() {
-  local rr_status=$? rr_first=()
+  local rr_status=$? rr_first=() rr_launch=0
   if (( _rex_restore_first )); then
     _rex_restore_first=0
     rr_first=(--first)
   fi
-  "$REX_RESTORE_BIN" prompt --status "$rr_status" "${rr_first[@]}" || :
+  "$REX_RESTORE_BIN" prompt --status "$rr_status" "${rr_first[@]}" || rr_launch=$?
+  if (( ${#rr_first} )); then
+    "$REX_RESTORE_BIN" settle --status "$rr_launch" || :
+  fi
   return "$rr_status"
 }
 autoload -Uz add-zsh-hook
@@ -203,6 +206,39 @@ func (a *App) Run(args []string) error {
 	return runTrackedProgram(a, store, program, args)
 }
 
+// Settle clears the current shell's launched target after its program exits.
+// Interrupted programs stay restorable for a later shell.
+func (a *App) Settle(status int) error {
+	if os.Getenv("REX_BLOCK") == "" {
+		return nil
+	}
+	pane, err := state.CurrentPane()
+	if err != nil {
+		return err
+	}
+	owner, err := token()
+	if err != nil {
+		return err
+	}
+	_, store, err := a.load()
+	if err != nil {
+		return err
+	}
+	return store.WithLock(pane, func() error {
+		r, err := store.Read(pane)
+		if err != nil {
+			return err
+		}
+		if !ownedBy(r, owner) {
+			return nil
+		}
+		if interrupted(status) {
+			return nil
+		}
+		return store.Remove(pane, owner)
+	})
+}
+
 // execute replaces this process with the program, so the terminal's foreground
 // process group belongs to the program instead of a wrapper. The lease, when
 // given, passes to the program and stays held until it exits.
@@ -262,6 +298,14 @@ func (a *App) prompt(first bool, status int, force bool) error {
 	}
 	defer func() { _ = lease.Release() }()
 	return restoreSavedTarget(a, store, lease, pane, cfg, owner, first, status, force)
+}
+
+// ownedBy reports whether r is present and belongs to the given shell token.
+func ownedBy(r *state.Record, owner string) bool {
+	if r == nil {
+		return false
+	}
+	return r.Token == owner
 }
 
 func token() (string, error) {

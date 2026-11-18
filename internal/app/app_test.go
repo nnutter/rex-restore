@@ -132,6 +132,40 @@ func TestPendingSessionSuppressesOlderConversation(t *testing.T) {
 	noRecords(t, f.app)
 }
 
+func TestSettleClearsLaunchedTarget(t *testing.T) {
+	cases := []struct {
+		name                       string
+		token                      string
+		outside, interrupted, keep bool
+	}{
+		{name: "own normal exit clears", token: "old-shell"},
+		{name: "own interrupted exit retains", token: "old-shell", interrupted: true, keep: true},
+		{name: "other shell target untouched", token: "new-shell", keep: true},
+		{name: "outside Rex ignores target", token: "old-shell", outside: true, keep: true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFixture(t)
+			require.NoError(t, f.app.Record("hermes", "saved-session", f.cwd, false, nil))
+			if tc.outside {
+				t.Setenv("REX_BLOCK", "")
+			}
+			t.Setenv("REX_RESTORE_TOKEN", tc.token)
+			status := 0
+			if tc.interrupted {
+				status = 143
+			}
+			require.NoError(t, f.app.Settle(status))
+			noLaunch(t, f)
+			if tc.keep {
+				assert.Equal(t, "saved-session", onlyRecord(t, f.app).Session)
+			} else {
+				noRecords(t, f.app)
+			}
+		})
+	}
+}
+
 func TestExcludesPreventCaptureAndAutomaticRestore(t *testing.T) {
 	f := newFixture(t)
 	require.NoError(t, f.app.Record("hermes", "original", f.cwd, false, nil))
