@@ -17,8 +17,8 @@ func New(a *app.App) *cobra.Command {
 		Use:   "prompt",
 		Short: "Handle the previous command's status and optionally restore a new shell",
 		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := a.Prompt(cmd.Context(), first, status); err != nil {
+		RunE: func(_ *cobra.Command, _ []string) error {
+			if err := a.Prompt(first, status); err != nil {
 				return fmt.Errorf("handle prompt: %w", err)
 			}
 			return nil

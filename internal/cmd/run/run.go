@@ -15,8 +15,8 @@ func New(a *app.App) *cobra.Command {
 		Use:   "run -- PROGRAM [ARGS...]",
 		Short: "Run a program and track its restorable session",
 		Args:  cobra.MinimumNArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := a.Run(cmd.Context(), args); err != nil {
+		RunE: func(_ *cobra.Command, args []string) error {
+			if err := a.Run(args); err != nil {
 				return fmt.Errorf("run program: %w", err)
 			}
 			return nil

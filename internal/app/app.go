@@ -13,9 +13,6 @@ import (
 	"slices"
 	"strings"
 	"syscall"
-	"time"
-
-	"github.com/charmbracelet/log"
 
 	"github.com/nnutter/rex-restore/internal/config"
 	"github.com/nnutter/rex-restore/internal/state"
@@ -28,6 +25,15 @@ type App struct {
 	In         io.Reader
 	Out        io.Writer
 	Err        io.Writer
+}
+
+// launchPath resolves a bare name through PATH. A name with a directory
+// component waits for execute to change directory first, like exec.Cmd did.
+func launchPath(name string) (string, error) {
+	if strings.ContainsRune(name, os.PathSeparator) {
+		return name, nil
+	}
+	return exec.LookPath(name)
 }
 
 // Forget clears the current pane's restore target explicitly.
@@ -130,8 +136,8 @@ func (a *App) List() ([]state.Record, error) {
 }
 
 // Prompt runs before each shell prompt. Only a new, outermost shell may resume.
-func (a *App) Prompt(ctx context.Context, first bool, status int) error {
-	err := a.prompt(ctx, first, status, false)
+func (a *App) Prompt(first bool, status int) error {
+	err := a.prompt(first, status, false)
 	if errors.Is(err, state.ErrBusy) {
 		return nil
 	}
@@ -173,15 +179,15 @@ func (a *App) Record(program, session, cwd string, pending bool, args []string) 
 }
 
 // Restore explicitly retries the current pane's saved target.
-func (a *App) Restore(ctx context.Context) error { return a.prompt(ctx, true, 0, true) }
+func (a *App) Restore() error { return a.prompt(true, 0, true) }
 
-// Run launches a program while tracking editor arguments.
-func (a *App) Run(ctx context.Context, args []string) error {
+// Run replaces this process with a program while tracking editor arguments.
+func (a *App) Run(args []string) error {
 	if len(args) == 0 {
 		return errors.New("a program is required")
 	}
 	if os.Getenv("REX_BLOCK") == "" {
-		return a.execute(ctx, args, "")
+		return a.execute(args, "", nil)
 	}
 	cfg, store, err := a.load()
 	if err != nil {
@@ -189,47 +195,40 @@ func (a *App) Run(ctx context.Context, args []string) error {
 	}
 	program, ok := cfg.Resolve(args[0])
 	if !ok || !cfg.Enabled(program) {
-		return a.execute(ctx, args, "")
+		return a.execute(args, "", nil)
 	}
 	if slices.Contains([]string{"pi", "hermes"}, program) {
-		return a.execute(ctx, args, "")
+		return a.execute(args, "", nil)
 	}
-	return runTrackedProgram(ctx, a, store, program, args)
+	return runTrackedProgram(a, store, program, args)
 }
 
-func (a *App) execute(ctx context.Context, args []string, cwd string) error {
-	cmd := exec.CommandContext(ctx, args[0], args[1:]...)
-	cmd.Dir = cwd
-	cmd.Stdin = a.In
-	cmd.Stdout = a.Out
-	cmd.Stderr = a.Err
-	// The child shares the foreground terminal group. Give it a chance to save
-	// on shell/server shutdown rather than immediately killing it.
-	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
-	cmd.WaitDelay = 3 * time.Second
-	if err := cmd.Start(); err != nil {
-		return fmt.Errorf("start %s: %w", args[0], err)
+// execute replaces this process with the program, so the terminal's foreground
+// process group belongs to the program instead of a wrapper. The lease, when
+// given, passes to the program and stays held until it exits.
+func (a *App) execute(args []string, cwd string, lease *state.RunLease) error {
+	path, err := launchPath(args[0])
+	if err != nil {
+		return fmt.Errorf("find %s: %w", args[0], err)
 	}
-	err := cmd.Wait()
-	if ctx.Err() != nil {
-		return canceledProcessExit(err)
-	}
-	if err == nil {
-		return nil
-	}
-	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
-		code := exit.ExitCode()
-		if status, ok := exit.Sys().(syscall.WaitStatus); ok && status.Signaled() {
-			code = 128 + int(status.Signal())
+	if cwd != "" {
+		if err := os.Chdir(cwd); err != nil {
+			return fmt.Errorf("change to %s: %w", cwd, err)
 		}
-		return &ExitError{Code: code}
 	}
-	return fmt.Errorf("wait for %s: %w", args[0], err)
+	if lease != nil {
+		if err := lease.SurviveExec(); err != nil {
+			return fmt.Errorf("keep run lease: %w", err)
+		}
+	}
+	if err := syscall.Exec(path, args, os.Environ()); err != nil {
+		return fmt.Errorf("exec %s: %w", args[0], err)
+	}
+	return nil
 }
 
-func (a *App) launchTracked(ctx context.Context, store *state.Store, r state.Record, args []string, restoring bool) error {
-	err := a.execute(ctx, args, r.Cwd)
-	return finishTrackedRun(ctx, a, store, r, restoring, err)
+func (a *App) launchTracked(lease *state.RunLease, r state.Record, args []string) error {
+	return a.execute(args, r.Cwd, lease)
 }
 
 func (a *App) load() (config.Config, *state.Store, error) {
@@ -241,7 +240,7 @@ func (a *App) load() (config.Config, *state.Store, error) {
 	return cfg, store, err
 }
 
-func (a *App) prompt(ctx context.Context, first bool, status int, force bool) error {
+func (a *App) prompt(first bool, status int, force bool) error {
 	if os.Getenv("REX_BLOCK") == "" {
 		return nil
 	}
@@ -262,15 +261,8 @@ func (a *App) prompt(ctx context.Context, first bool, status int, force bool) er
 		return err
 	}
 	defer func() { _ = lease.Release() }()
-	return restoreSavedTarget(ctx, a, store, pane, cfg, owner, first, status, force)
+	return restoreSavedTarget(a, store, lease, pane, cfg, owner, first, status, force)
 }
-
-func (a *App) warn(message string, err error) { log.New(a.Err).Warn(message, "error", err) }
-
-// ExitError preserves a launched program's exit status.
-type ExitError struct{ Code int }
-
-func (e *ExitError) Error() string { return fmt.Sprintf("program exited with status %d", e.Code) }
 
 func token() (string, error) {
 	value := os.Getenv("REX_RESTORE_TOKEN")
@@ -299,7 +291,7 @@ func sessionDirectory(cwd string) (string, error) {
 	return cwd, nil
 }
 
-func runTrackedProgram(ctx context.Context, a *App, store *state.Store, program string, args []string) error {
+func runTrackedProgram(a *App, store *state.Store, program string, args []string) error {
 	pane, err := state.CurrentPane()
 	if err != nil {
 		return err
@@ -321,7 +313,7 @@ func runTrackedProgram(ctx context.Context, a *App, store *state.Store, program 
 	if err := store.WithLock(pane, func() error { return store.Write(r) }); err != nil {
 		return err
 	}
-	return a.launchTracked(ctx, store, r, args, false)
+	return a.launchTracked(lease, r, args)
 }
 
 // A claim retains the original record until a restored child successfully starts.
@@ -331,7 +323,7 @@ type restoreClaim struct {
 	args     []string
 }
 
-func restoreSavedTarget(ctx context.Context, a *App, store *state.Store, pane state.Pane, cfg config.Config, owner string, first bool, status int, force bool) error {
+func restoreSavedTarget(a *App, store *state.Store, lease *state.RunLease, pane state.Pane, cfg config.Config, owner string, first bool, status int, force bool) error {
 	var claim *restoreClaim
 	err := store.WithLock(pane, func() error {
 		var err error
@@ -344,11 +336,11 @@ func restoreSavedTarget(ctx context.Context, a *App, store *state.Store, pane st
 	if claim == nil {
 		return nil
 	}
-	err = a.launchTracked(ctx, store, claim.target, claim.args, true)
+	err = a.launchTracked(lease, claim.target, claim.args)
 	if err == nil {
 		return nil
 	}
-	// A failed start must not discard the conversation. Do not overwrite a
+	// A failed exec must not discard the conversation. Do not overwrite a
 	// newer identity exported by an agent that did manage to start.
 	return errors.Join(err, rollbackRestoreClaim(store, *claim))
 }

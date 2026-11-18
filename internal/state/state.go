@@ -302,6 +302,16 @@ func (l *RunLease) Release() error {
 	return errors.Join(unix.Flock(int(file.Fd()), unix.LOCK_UN), file.Close())
 }
 
+// SurviveExec clears close-on-exec on the lease descriptor. The launched program
+// then holds the lease until it exits, so a nested shell cannot restore again.
+func (l *RunLease) SurviveExec() error {
+	if l == nil || l.released() {
+		return errors.New("run lease is not held")
+	}
+	_, err := unix.FcntlInt(l.file.Fd(), unix.F_SETFD, 0)
+	return err
+}
+
 func (l *RunLease) released() bool { return l.file == nil }
 
 // New creates a private state root. Existing roots must be real directories
