@@ -85,17 +85,22 @@ func TestIndependentNonblockingLocks(t *testing.T) {
 	other, err := state.New(dir)
 	require.NoError(t, err)
 	p := state.Pane{Block: "pane"}
-	err = s.WithRunLock(p, func() error {
-		require.ErrorIs(t, other.WithRunLock(p, func() error { assert.Fail(t, "duplicate run lease entered"); return nil }), state.ErrBusy)
-		return other.WithLock(p, func() error {
-			require.ErrorIs(t, s.WithLock(p, func() error { assert.Fail(t, "duplicate write lock entered"); return nil }), state.ErrBusy)
-			return other.Write(record(p))
-		})
-	})
+	lease, err := s.AcquireRunLease(p)
 	require.NoError(t, err)
+	_, err = other.AcquireRunLease(p)
+	require.ErrorIs(t, err, state.ErrBusy)
+	require.NoError(t, other.WithLock(p, func() error {
+		require.ErrorIs(t, s.WithLock(p, func() error { assert.Fail(t, "duplicate write lock entered"); return nil }), state.ErrBusy)
+		return other.Write(record(p))
+	}))
+	require.NoError(t, lease.Release())
+	require.NoError(t, lease.Release())
 	sentinel := errors.New("callback failed")
 	require.ErrorIs(t, s.WithLock(p, func() error { return sentinel }), sentinel)
-	require.NoError(t, other.WithRunLock(p, func() error { return other.WithLock(p, func() error { return nil }) }))
+	lease, err = other.AcquireRunLease(p)
+	require.NoError(t, err)
+	require.NoError(t, other.WithLock(p, func() error { return nil }))
+	require.NoError(t, lease.Release())
 }
 
 func TestValidationPreservesPreviousRecord(t *testing.T) {

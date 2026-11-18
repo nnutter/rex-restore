@@ -257,9 +257,12 @@ func (a *App) prompt(ctx context.Context, first bool, status int, force bool) er
 	if err != nil {
 		return err
 	}
-	return store.WithRunLock(pane, func() error {
-		return restoreSavedTarget(ctx, a, store, pane, cfg, owner, first, status, force)
-	})
+	lease, err := store.AcquireRunLease(pane)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lease.Release() }()
+	return restoreSavedTarget(ctx, a, store, pane, cfg, owner, first, status, force)
 }
 
 func (a *App) warn(message string, err error) { log.New(a.Err).Warn(message, "error", err) }
@@ -310,12 +313,15 @@ func runTrackedProgram(ctx context.Context, a *App, store *state.Store, program 
 		return err
 	}
 	r := state.Record{Pane: pane, Program: program, Cwd: cwd, Args: args, Token: owner}
-	return store.WithRunLock(pane, func() error {
-		if err := store.WithLock(pane, func() error { return store.Write(r) }); err != nil {
-			return err
-		}
-		return a.launchTracked(ctx, store, r, args, false)
-	})
+	lease, err := store.AcquireRunLease(pane)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lease.Release() }()
+	if err := store.WithLock(pane, func() error { return store.Write(r) }); err != nil {
+		return err
+	}
+	return a.launchTracked(ctx, store, r, args, false)
 }
 
 // A claim retains the original record until a restored child successfully starts.
