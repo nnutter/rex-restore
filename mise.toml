@@ -22,9 +22,9 @@ yamlfmt = "latest"
 # read the code: gohawk v0.7.2 was built with Go 1.27.0 and panics on a module
 # that Go 1.27.3 compiles. The errcheck, sumtype, testifylint, and nilaway
 # analyzers run inside constable, so they need no tool of their own.
-"github:nnutter/constable" = "latest"
-"github:nnutter/mdlint" = "latest"
-"github:nnutter/timber" = "latest"
+"github:nnutter/constable" = { version = "latest", "minimum_release_age" = "0" }
+"github:nnutter/mdlint" = { version = "latest", "minimum_release_age" = "0" }
+"github:nnutter/timber" = { version = "latest", "minimum_release_age" = "0" }
 "github:securego/gosec" = "latest"
 "go:github.com/kojah/gohawk" = "latest"
 "go:golang.org/x/tools/cmd/goimports" = "latest"
