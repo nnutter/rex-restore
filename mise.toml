@@ -43,6 +43,10 @@ run = "npm ci --ignore-scripts"
 description = "Build the rex-restore CLI"
 run = "go build -o rex-restore ./cmd/rex-restore"
 
+[tasks.upgrade]
+description = "Upgrade and commit mise tools and shared hk config"
+run = "scripts/upgrade-tools"
+
 [tasks.all]
 description = "Run fix, test, and check"
 run = [{ task = "fix" }, { task = "test" }, { task = "check" }]
