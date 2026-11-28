@@ -18,4 +18,4 @@ import
 exclude = List(".mise/locks")
 
 // Include the Pi TypeScript integration and its JSON configuration.
-hooks = Hooks.all(List("go", "toml", "yaml", "ts-backend", "json"))
+hooks = Hooks.all(List("go", "toml", "yaml", "ts-backend", "json", "shell"))

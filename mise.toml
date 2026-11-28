@@ -13,6 +13,8 @@ gofumpt = "latest"
 pkl = "latest"
 staticcheck = "latest"
 tombi = "latest"
+shellcheck = "latest"
+shfmt = "latest"
 yamlfmt = "latest"
 # Prefer published binaries over compiling tools on every machine and CI run.
 # Use Packslip for first-party releases. A tool keeps go: when no release
