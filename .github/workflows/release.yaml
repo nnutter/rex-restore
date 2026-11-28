@@ -6,6 +6,8 @@ permissions: {}
 concurrency:
   group: release
   cancel-in-progress: false
+env:
+  BINARY: rex-restore
 jobs:
   build:
     permissions:
@@ -21,10 +23,8 @@ jobs:
           - {os: darwin, arch: arm64}
           - {os: darwin, arch: amd64}
     env:
-      BINARY: rex-restore
       TAG: ${{ github.ref_name }}
     steps:
-      # Action release dates: checkout 2026-07-20; mise 2026-11-21.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,6 +36,7 @@ jobs:
           version: 2026.11.8
           # A cache from a pull request could reach the published artifacts.
           cache: false
+          install_args: go
       # A static binary runs on both platforms without a C toolchain per target.
       # The link flag suits a main package that declares `var version string`.
       - name: Build
@@ -44,17 +45,46 @@ jobs:
           GOARCH: ${{ matrix.platform.arch }}
         run: |
           name="${BINARY}_${TAG}_${GOOS}_${GOARCH}"
-          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o "$name" ./cmd/rex-restore
-          tar -czf "${name}.tar.gz" "$name"
-      # upload-artifact released 2026-10-07.
+          # Keep the executable name stable so a consumer can find it without
+          # knowing the release tag.
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${TAG}" -o "$BINARY" ./cmd/rex-restore
+          tar -czf "${name}.tar.gz" "$BINARY"
       - name: Upload the artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ matrix.platform.os }}-${{ matrix.platform.arch }}
+          name: binary-${{ matrix.platform.os }}-${{ matrix.platform.arch }}
           path: ${{ env.BINARY }}_${{ env.TAG }}_${{ matrix.platform.os }}_${{ matrix.platform.arch }}.tar.gz
           if-no-files-found: error
-  publish:
+  # Sign in a separate job without permission to write the release.
+  packslip:
     needs: build
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - name: Download the archives
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: binary-*
+          path: dist
+          merge-multiple: true
+      - name: Sign the release manifest
+        uses: jdx/packslip@9d5b1c469ba90d26b6dbd0a0162e84a95da524d5 # v1.11.5
+        with:
+          artifacts: dist/*.tar.gz
+          bin: ${{ env.BINARY }}
+          upload: false
+      - name: Upload the signed manifest
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packslip
+          path: packslip/packslip.sigstore.json
+          if-no-files-found: error
+  publish:
+    needs: [build, packslip]
     permissions:
       contents: write
     runs-on: ubuntu-26.04
@@ -64,12 +94,17 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
     steps:
-      # download-artifact released 2026-10-07.
-      - name: Download the artifacts
+      - name: Download the archives
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
+          pattern: binary-*
           path: dist
           merge-multiple: true
+      - name: Download the signed manifest
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packslip
+          path: dist
       - name: Write the checksums
         run: cd dist && sha256sum -- *.tar.gz > checksums.txt
       # Each step below is idempotent, so a re-run after a failed upload
