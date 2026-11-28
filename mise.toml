@@ -1,12 +1,11 @@
 [settings]
-minimum_release_age = "0"
 # Keep locked tools ahead of user PATH entries in nested hook commands.
 activate_aggressive = true
 
 [tools]
 # hk is the only pinned tool. Its version must equal the version in hk.pkl, in
 # both the hk import and the hk-config import.
-hk = "2.12.0"
+hk = "2.14.0"
 jactionlint = "latest"
 go = "latest"
 betterleaks = "latest"
@@ -14,17 +13,18 @@ gofumpt = "latest"
 pkl = "latest"
 staticcheck = "latest"
 tombi = "latest"
+shellcheck = "latest"
+shfmt = "latest"
 yamlfmt = "latest"
-# Prefer a published release over a compile: the github: backend downloads the
-# macOS and Linux binaries for arm64 and amd64, and the go: backend builds the
-# tool on every machine and every CI run. A tool keeps go: when no release
+# Prefer published binaries over compiling tools on every machine and CI run.
+# Use Packslip for first-party releases. A tool keeps go: when no release
 # covers both platforms (goimports, govulncheck), or when its binary cannot
 # read the code: gohawk v0.7.2 was built with Go 1.27.0 and panics on a module
 # that Go 1.27.3 compiles. The errcheck, sumtype, testifylint, and nilaway
 # analyzers run inside constable, so they need no tool of their own.
-"github:nnutter/constable" = { version = "latest", "minimum_release_age" = "0" }
-"github:nnutter/mdlint" = { version = "latest", "minimum_release_age" = "0" }
-"github:nnutter/timber" = { version = "latest", "minimum_release_age" = "0" }
+"packslip:nnutter/constable" = { version = "latest", "minimum_release_age" = "0" }
+"packslip:nnutter/mdlint" = { version = "latest", "minimum_release_age" = "0" }
+"packslip:nnutter/timber" = { version = "latest", "minimum_release_age" = "0" }
 "github:securego/gosec" = "latest"
 "go:github.com/kojah/gohawk" = "latest"
 "go:golang.org/x/tools/cmd/goimports" = "latest"
@@ -43,6 +43,10 @@ run = "npm ci --ignore-scripts"
 description = "Build the rex-restore CLI"
 run = "go build -o rex-restore ./cmd/rex-restore"
 
+[tasks.upgrade]
+description = "Upgrade and commit mise tools and shared hk config"
+run = "scripts/upgrade-tools"
+
 [tasks.all]
 description = "Run fix, test, and check"
 run = [{ task = "fix" }, { task = "test" }, { task = "check" }]
@@ -56,8 +60,8 @@ alias = "cover"
 description = "Run tests and generate coverage report"
 run = "go test -coverprofile=coverage.out -covermode=atomic ./... && go tool cover -func=coverage.out"
 
-[tasks.setup]
-alias = "install-hooks"
+[tasks.install]
+alias = ["setup", "install-hooks"]
 description = "Install hk git hooks"
 run = "hk install --mise"
 
@@ -80,6 +84,10 @@ fi
 alias = "linters"
 description = "Check all files without writing fixes"
 run = "hk check --all"
+
+[tasks.validate]
+description = "Run checks and tests without applying fixes"
+run = [{ task = "check" }, { task = "test" }]
 
 [tasks.on-start]
 description = "Pi mise-hooks: run fix, test, and check before agent starts"
