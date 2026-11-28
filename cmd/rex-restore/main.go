@@ -11,7 +11,7 @@ import (
 	"github.com/nnutter/rex-restore/internal/cmd"
 )
 
-var version = "dev"
+var version = "dev" //nolint:unmodified // The linker sets this via -X.
 
 func main() { os.Exit(execute()) }
 
