@@ -34,6 +34,7 @@ node = "latest"
 oxlint = "latest"
 oxfmt = "latest"
 "npm:typescript" = "latest"
+"github:nnutter/fracture" = "latest"
 
 [tasks.deps]
 description = "Install Pi integration development dependencies"

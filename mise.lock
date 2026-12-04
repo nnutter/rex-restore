@@ -49,6 +49,48 @@ url = "https://github.com/betterleaks/betterleaks/releases/download/v1.10.1/bett
 url_api = "https://api.github.com/repos/betterleaks/betterleaks/releases/assets/740237680"
 provenance = "cosign"
 
+[[tools."github:nnutter/fracture"]]
+version = "0.4.0"
+backend = "github:nnutter/fracture"
+specifiers = ["latest"]
+unsupported_platforms = ["windows-x64"]
+
+[tools."github:nnutter/fracture"."platforms.linux-arm64"]
+checksum = "sha256:1a3f0c1c42c0ce4e7242e383eaacb710bf4802f1151a05fc0a3d869e3687a2b4"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159140"
+provenance = "github-attestations"
+
+[tools."github:nnutter/fracture"."platforms.linux-arm64-musl"]
+checksum = "sha256:1a3f0c1c42c0ce4e7242e383eaacb710bf4802f1151a05fc0a3d869e3687a2b4"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_linux_arm64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159140"
+provenance = "github-attestations"
+
+[tools."github:nnutter/fracture"."platforms.linux-x64"]
+checksum = "sha256:07e49cd8cc221ceafa1cb8a940e477aa76b06faeac3763692a7b2fecac4df6fe"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159145"
+provenance = "github-attestations"
+
+[tools."github:nnutter/fracture"."platforms.linux-x64-musl"]
+checksum = "sha256:07e49cd8cc221ceafa1cb8a940e477aa76b06faeac3763692a7b2fecac4df6fe"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_linux_amd64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159145"
+provenance = "github-attestations"
+
+[tools."github:nnutter/fracture"."platforms.macos-arm64"]
+checksum = "sha256:af86307c3ee1b8c9f3b1813bd84f51f98eb052c9a11846e2deabe084c97ace8c"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_darwin_arm64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159142"
+provenance = "github-attestations"
+
+[tools."github:nnutter/fracture"."platforms.macos-x64"]
+checksum = "sha256:2e73e9f9fd6382d28a59ec1c70742b3ee3adc28fe23261b367e87229d3eb6732"
+url = "https://github.com/nnutter/fracture/releases/download/v0.4.0/fracture_v0.4.0_darwin_amd64.tar.gz"
+url_api = "https://api.github.com/repos/nnutter/fracture/releases/assets/830159144"
+provenance = "github-attestations"
+
 [[tools."github:securego/gosec"]]
 version = "2.30.0"
 backend = "github:securego/gosec"
