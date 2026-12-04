@@ -27,7 +27,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: mise exec -- timber check "$BASE_SHA..$HEAD_SHA"
       - name: Install integration test dependencies
-        run: npm ci --ignore-scripts
+        run: mise run deps
       - name: Run checks
         run: mise run check
       - name: Run tests

@@ -5,7 +5,7 @@ activate_aggressive = true
 [tools]
 # hk is the only pinned tool. Its version must equal the version in hk.pkl, in
 # both the hk import and the hk-config import.
-hk = "2.14.0"
+hk = "2.15.0"
 jactionlint = "latest"
 go = "latest"
 betterleaks = "latest"
@@ -34,9 +34,15 @@ node = "latest"
 oxlint = "latest"
 oxfmt = "latest"
 "npm:typescript" = "latest"
+"github:nnutter/fracture" = "latest"
 
 [tasks.deps]
 description = "Install Pi integration development dependencies"
+# tsc resolves @types/node and the integration tests import the Pi packages
+# from node_modules, so a missing install breaks checks that look unrelated.
+# Track the manifests so only a stale or absent install pays for npm ci.
+sources = ["package-lock.json", "package.json"]
+outputs = ["node_modules"]
 run = "npm ci --ignore-scripts"
 
 [tasks.build]
@@ -53,6 +59,7 @@ run = [{ task = "fix" }, { task = "test" }, { task = "check" }]
 
 [tasks.ci-test]
 description = "Run tests with the race detector and shuffled order"
+depends = ["deps"]
 run = ["go test -race -shuffle=on ./...", "npm test"]
 
 [tasks.coverage]
@@ -67,11 +74,15 @@ run = "hk install --mise"
 
 [tasks.test]
 description = "Run tests with coverage"
+# npm test imports the Pi packages from node_modules.
+depends = ["deps"]
 run = ["go test -cover ./...", "npm test"]
 
 [tasks.fix]
 description = "Fix all files, or only the supplied files"
 usage = 'arg "[staged_files]" var=#true'
+# Fixing runs the tsc step, which resolves @types/node from node_modules.
+depends = ["deps"]
 run = '''
 if [ -z "${usage_staged_files:-}" ]; then
   hk fix --all
@@ -83,6 +94,8 @@ fi
 [tasks.check]
 alias = "linters"
 description = "Check all files without writing fixes"
+# The tsc step fails with TS2688 unless node_modules is installed.
+depends = ["deps"]
 run = "hk check --all"
 
 [tasks.validate]
