@@ -22,9 +22,9 @@ yamlfmt = "latest"
 # read the code: gohawk v0.7.2 was built with Go 1.27.0 and panics on a module
 # that Go 1.27.3 compiles. The errcheck, sumtype, testifylint, and nilaway
 # analyzers run inside constable, so they need no tool of their own.
-"github:nnutter/constable" = { version = "latest", "minimum_release_age" = "0" }
-"github:nnutter/mdlint" = { version = "latest", "minimum_release_age" = "0" }
-"github:nnutter/timber" = { version = "latest", "minimum_release_age" = "0" }
+"github:nnutter/constable" = { version = "latest", minimum_release_age = "0" }
+"github:nnutter/mdlint" = { version = "latest", minimum_release_age = "0" }
+"github:nnutter/timber" = { version = "latest", minimum_release_age = "0" }
 "github:securego/gosec" = "latest"
 "go:github.com/kojah/gohawk" = "latest"
 "go:golang.org/x/tools/cmd/goimports" = "latest"
@@ -34,7 +34,7 @@ node = "latest"
 oxlint = "latest"
 oxfmt = "latest"
 "npm:typescript" = "latest"
-"github:nnutter/fracture" = { version = "latest", "minimum_release_age" = "0" }
+"github:nnutter/fracture" = { version = "latest", minimum_release_age = "0" }
 
 [tasks.deps]
 description = "Install Pi integration development dependencies"
