@@ -5,7 +5,7 @@ activate_aggressive = true
 [tools]
 # hk is the only pinned tool. Its version must equal the version in hk.pkl, in
 # both the hk import and the hk-config import.
-hk = "2.15.0"
+hk = "2.16.0"
 jactionlint = "latest"
 go = "latest"
 betterleaks = "latest"
